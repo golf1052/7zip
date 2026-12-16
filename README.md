@@ -14,7 +14,7 @@ Download **`7z2606-x64-win11.exe`** from the [Releases](https://github.com/golf1
 
 - Installs 7-Zip x64 (`7zFM.exe`, `7zG.exe`, `7z.exe`, `7z.dll`, `7-zip.dll`, `7-zip32.dll`, SFX modules, and `Uninstall.exe`).
 - Automatically registers both the **Windows 11 top-level context menu** (via native WinRT `PackageManager` + sparse `.msix`) and the classic shell extension (**Show more options** and Drag-and-Drop).
-- **Certificate note:** Because Windows 11 requires MSIX sparse packages to be signed, the prebuilt `.msix` is signed with a self-signed code-signing certificate (`CN=7-Zip`) and the installer imports only the public `.cer` into `LocalMachine\TrustedPeople` so it works without enabling Developer Mode. `Uninstall.exe` removes the Windows 11 sparse package automatically.
+- **Certificate note:** Because Windows 11 requires MSIX sparse packages to be signed, the prebuilt `.msix` is signed with a self-signed code-signing certificate (`CN=7-Zip`) and the installer imports only the public `.cer` into `LocalMachine\TrustedPeople` so it works without enabling Developer Mode. `Uninstall.exe` removes both the Windows 11 sparse package and that exact certificate from `LocalMachine\TrustedPeople` automatically.
 
 ## What Changed
 

@@ -38,6 +38,11 @@ typedef PCWSTR (WINAPI *PFN_WindowsGetStringRawBuffer)(HSTRING, UINT32 *);
 typedef HRESULT (STDAPICALLTYPE *PFN_UrlCreateFromPathW)(PCWSTR, PWSTR, DWORD *, DWORD);
 typedef HCERTSTORE (WINAPI *PFN_CertOpenStore)(LPCSTR, DWORD, HCRYPTPROV_LEGACY, DWORD, const void *);
 typedef BOOL (WINAPI *PFN_CertAddEncodedCertificateToStore)(HCERTSTORE, DWORD, const BYTE *, DWORD, DWORD, PCCERT_CONTEXT *);
+typedef PCCERT_CONTEXT (WINAPI *PFN_CertCreateCertificateContext)(DWORD, const BYTE *, DWORD);
+typedef BOOL (WINAPI *PFN_CertGetCertificateContextProperty)(PCCERT_CONTEXT, DWORD, void *, DWORD *);
+typedef PCCERT_CONTEXT (WINAPI *PFN_CertFindCertificateInStore)(HCERTSTORE, DWORD, DWORD, DWORD, const void *, PCCERT_CONTEXT);
+typedef BOOL (WINAPI *PFN_CertDeleteCertificateFromStore)(PCCERT_CONTEXT);
+typedef BOOL (WINAPI *PFN_CertFreeCertificateContext)(PCCERT_CONTEXT);
 typedef BOOL (WINAPI *PFN_CertCloseStore)(HCERTSTORE, DWORD);
 
 struct CombaseApi
@@ -161,6 +166,101 @@ static HRESULT ImportCerToTrustedPeople(LPCWSTR cerPath)
               else
                 hr = HRESULT_FROM_WIN32(GetLastError());
               pClose(hStore, 0);
+            }
+            else
+              hr = HRESULT_FROM_WIN32(GetLastError());
+          }
+          else
+            hr = HRESULT_FROM_WIN32(GetLastError());
+          HeapFree(GetProcessHeap(), 0, buf);
+        }
+        else
+          hr = E_OUTOFMEMORY;
+      }
+      CloseHandle(hFile);
+    }
+    else
+      hr = HRESULT_FROM_WIN32(GetLastError());
+  }
+
+  FreeLibrary(hCrypt);
+  return hr;
+}
+
+static HRESULT RemoveCerFromTrustedPeople(LPCWSTR cerPath)
+{
+  if (!FileExistsW(cerPath))
+    return S_OK;
+
+  HMODULE hCrypt = LoadLibraryW(L"crypt32.dll");
+  if (!hCrypt)
+    return HRESULT_FROM_WIN32(GetLastError());
+
+  PFN_CertOpenStore pOpen = (PFN_CertOpenStore)(void *)GetProcAddress(hCrypt, "CertOpenStore");
+  PFN_CertCreateCertificateContext pCreate = (PFN_CertCreateCertificateContext)(void *)GetProcAddress(hCrypt, "CertCreateCertificateContext");
+  PFN_CertGetCertificateContextProperty pGetProp = (PFN_CertGetCertificateContextProperty)(void *)GetProcAddress(hCrypt, "CertGetCertificateContextProperty");
+  PFN_CertFindCertificateInStore pFind = (PFN_CertFindCertificateInStore)(void *)GetProcAddress(hCrypt, "CertFindCertificateInStore");
+  PFN_CertDeleteCertificateFromStore pDelete = (PFN_CertDeleteCertificateFromStore)(void *)GetProcAddress(hCrypt, "CertDeleteCertificateFromStore");
+  PFN_CertFreeCertificateContext pFree = (PFN_CertFreeCertificateContext)(void *)GetProcAddress(hCrypt, "CertFreeCertificateContext");
+  PFN_CertCloseStore pClose = (PFN_CertCloseStore)(void *)GetProcAddress(hCrypt, "CertCloseStore");
+
+  HRESULT hr = E_FAIL;
+  if (pOpen && pCreate && pGetProp && pFind && pDelete && pFree && pClose)
+  {
+    HANDLE hFile = CreateFileW(cerPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile != INVALID_HANDLE_VALUE)
+    {
+      const DWORD fileSize = GetFileSize(hFile, NULL);
+      if (fileSize > 0 && fileSize < (1u << 20))
+      {
+        BYTE *buf = (BYTE *)HeapAlloc(GetProcessHeap(), 0, fileSize);
+        if (buf)
+        {
+          DWORD bytesRead = 0;
+          if (ReadFile(hFile, buf, fileSize, &bytesRead, NULL) && bytesRead == fileSize)
+          {
+            PCCERT_CONTEXT pCert = pCreate(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, buf, fileSize);
+            if (pCert)
+            {
+              BYTE sha1[20];
+              DWORD sha1Len = sizeof(sha1);
+              if (pGetProp(pCert, CERT_SHA1_HASH_PROP_ID, sha1, &sha1Len))
+              {
+                HCERTSTORE hStore = pOpen(
+                    CERT_STORE_PROV_SYSTEM_W,
+                    0,
+                    0,
+                    CERT_SYSTEM_STORE_LOCAL_MACHINE | CERT_STORE_OPEN_EXISTING_FLAG,
+                    L"TrustedPeople");
+                if (hStore)
+                {
+                  CRYPT_HASH_BLOB blob;
+                  blob.cbData = sha1Len;
+                  blob.pbData = sha1;
+                  PCCERT_CONTEXT found = pFind(
+                      hStore,
+                      X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                      0,
+                      CERT_FIND_SHA1_HASH,
+                      &blob,
+                      NULL);
+                  if (found)
+                  {
+                    // CertDeleteCertificateFromStore always frees the context.
+                    hr = pDelete(found) ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+                  }
+                  else
+                  {
+                    hr = S_OK;
+                  }
+                  pClose(hStore, 0);
+                }
+                else
+                  hr = HRESULT_FROM_WIN32(GetLastError());
+              }
+              else
+                hr = HRESULT_FROM_WIN32(GetLastError());
+              pFree(pCert);
             }
             else
               hr = HRESULT_FROM_WIN32(GetLastError());
@@ -498,12 +598,20 @@ extern "C" HRESULT Win11_InstallSparsePackage(LPCWSTR installDir)
   return RunOnMtaThread(true, installDir);
 }
 
-extern "C" HRESULT Win11_UninstallSparsePackage(void)
+extern "C" HRESULT Win11_UninstallSparsePackage(LPCWSTR installDir)
 {
-  if (!IsWindows11OrLater())
-    return S_OK;
+  HRESULT hr = S_OK;
+  if (IsWindows11OrLater())
+    hr = RunOnMtaThread(false, NULL);
 
-  return RunOnMtaThread(false, NULL);
+  if (installDir && installDir[0])
+  {
+    WCHAR cerPath[MAX_PATH * 2 + 64];
+    BuildChildPath(cerPath, sizeof(cerPath) / sizeof(cerPath[0]), installDir, k_CerFileName);
+    RemoveCerFromTrustedPeople(cerPath);
+  }
+
+  return hr;
 }
 
 #pragma warning(pop)

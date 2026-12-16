@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 HRESULT Win11_InstallSparsePackage(LPCWSTR installDir);
-HRESULT Win11_UninstallSparsePackage(void);
+HRESULT Win11_UninstallSparsePackage(LPCWSTR installDir);
 
 #ifdef __cplusplus
 }

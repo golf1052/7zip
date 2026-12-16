@@ -719,6 +719,10 @@ static int Install(void)
   // BoolInt needReboot = False;
   const size_t pathLen = wcslen(path);
 
+  // Unregister the Win11 sparse package and remove its self-signed cert
+  // from LocalMachine\TrustedPeople before deleting 7-Zip.ShellExtension.cer.
+  Win11_UninstallSparsePackage(path);
+
   if (!g_SilentMode)
   {
     ShowWindow(g_Progress_HWND, SW_SHOW);
@@ -814,7 +818,6 @@ static int Install(void)
 
     if (*curName == 0)
     {
-      Win11_UninstallSparsePackage();
       SetRegKey_Path();
       WriteCLSID();
       SetShellProgramsGroup(g_HWND);
