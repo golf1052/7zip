@@ -154,8 +154,12 @@ private:
 
   bool IsSeparator;
   bool IsRoot;
+  bool _itemsLoaded;
+  bool _showMenuIcons;
   CObjectVector< CMyComPtr<IExplorerCommand> > SubCommands;
   unsigned CurrentSubCommand;
+
+  void EnsureItemsLoaded(IShellItemArray *psiItemArray);
 
   void Set_UserString_in_LastCommand(const UString &s)
   {

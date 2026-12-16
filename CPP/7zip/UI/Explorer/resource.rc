@@ -1,4 +1,5 @@
 #include "../../MyVersionInfo.rc"
+#include "../FileManager/resourceGui.h"
 #include "resource2.rc"
 
 MY_VERSION_INFO_DLL("7-Zip Shell Extension", "7-zip")
