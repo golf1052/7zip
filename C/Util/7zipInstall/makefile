@@ -15,6 +15,9 @@ CFLAGS = $(CFLAGS) \
 MAIN_OBJS = \
   $O\7zipInstall.obj \
 
+WIN11_OBJS = \
+  $O\Win11SparsePkg.obj \
+
 C_OBJS = \
   $O\7zAlloc.obj \
   $O\7zArcIn.obj \
@@ -30,6 +33,7 @@ C_OBJS = \
 
 OBJS = \
   $(MAIN_OBJS) \
+  $(WIN11_OBJS) \
   $(C_OBJS) \
   $(ASM_OBJS) \
   $O\resource.res
@@ -40,6 +44,8 @@ OBJS = \
 !include "../../../CPP/Build.mak"
 
 $(MAIN_OBJS): $(*B).c
+	$(COMPL_O1)
+$(WIN11_OBJS): $(*B).cpp
 	$(COMPL_O1)
 $(C_OBJS): ../../$(*B).c
 	$(COMPL_O1)

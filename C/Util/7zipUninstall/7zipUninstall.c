@@ -31,6 +31,7 @@ typedef enum {
 #include "../../7zVersion.h"
 
 #include "resource.h"
+#include "../7zipInstall/Win11SparsePkg.h"
 
 
 
@@ -681,7 +682,7 @@ static BOOL RemoveDir(void)
   #define NUM_EXTRA_FILES_64BIT 0
 #endif
 
-#define NUM_FILES (NUM_LANG_TXT_FILES + 1 + 13 + NUM_EXTRA_FILES_64BIT)
+#define NUM_FILES (NUM_LANG_TXT_FILES + 1 + 15 + NUM_EXTRA_FILES_64BIT)
 
 static const char * const k_Names =
   "af an ar ast az ba be bg bn br ca co cs cy da de el eo es et eu ext"
@@ -704,6 +705,8 @@ static const char * const k_Names =
   " 7-zip32.dll"
   #endif
   " 7-zip.dll"
+  " 7-Zip.ShellExtension.msix"
+  " 7-Zip.ShellExtension.cer"
   " Uninstall.exe";
 
 
@@ -811,6 +814,7 @@ static int Install(void)
 
     if (*curName == 0)
     {
+      Win11_UninstallSparsePackage();
       SetRegKey_Path();
       WriteCLSID();
       SetShellProgramsGroup(g_HWND);

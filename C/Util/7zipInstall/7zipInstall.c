@@ -38,6 +38,7 @@ typedef enum {
 #include "../../DllSecur.h"
 
 #include "resource.h"
+#include "Win11SparsePkg.h"
 
 #if (defined(__GNUC__) && (__GNUC__ >= 8)) || defined(__clang__)
   // #pragma GCC diagnostic ignored "-Wcast-function-type"
@@ -1610,7 +1611,8 @@ if (res == SZ_OK)
       SetRegKey_Path();
       WriteCLSID();
       WriteShellEx();
-      
+      Win11_InstallSparsePackage(path);
+
       SetShellProgramsGroup(g_HWND);
       if (!g_SilentMode)
         SetWindowTextW(g_InfoLine_HWND, k_7zip_with_Ver L" is installed");
