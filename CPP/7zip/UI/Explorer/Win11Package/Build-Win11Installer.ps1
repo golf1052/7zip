@@ -133,6 +133,7 @@ try {
                 -Subject "CN=7-Zip" `
                 -FriendlyName "7-Zip Windows 11 Context Menu (Self-Signed)" `
                 -KeyUsage DigitalSignature `
+                -KeyExportPolicy $(if ($ExportPfxPath) { "Exportable" } else { "NonExportable" }) `
                 -CertStoreLocation "Cert:\CurrentUser\My" `
                 -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}") `
                 -NotAfter (Get-Date).AddYears(5)
@@ -161,7 +162,15 @@ try {
         }
     } finally {
         if ($tempCert) {
-            Remove-Item -Path ("Cert:\CurrentUser\My\" + $tempCert.Thumbprint) -Force -ErrorAction SilentlyContinue
+            # Removing a certificate leaves its private key on disk unless -DeleteKey is used.
+            $keyName = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($tempCert).Key.KeyName
+            Remove-Item -Path ("Cert:\CurrentUser\My\" + $tempCert.Thumbprint) -DeleteKey -Force
+            # New-SelfSignedCertificate also puts a public copy in the intermediate CA store.
+            Remove-Item -Path ("Cert:\CurrentUser\CA\" + $tempCert.Thumbprint) -Force -ErrorAction SilentlyContinue
+            if (-not $keyName -or [System.Security.Cryptography.CngKey]::Exists($keyName)) {
+                throw "The private key for certificate $($tempCert.Thumbprint) could not be confirmed as deleted."
+            }
+            Write-Host "Deleted the signing key for certificate $($tempCert.Thumbprint)."
         }
     }
 
